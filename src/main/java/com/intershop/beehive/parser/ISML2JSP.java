@@ -55,8 +55,9 @@ public class ISML2JSP
     protected String contentEncoding = null;
 
     /**
-     * Indicates whether the build will continue even if there are compilation 
-     * errors; defaults to true. 
+     * Indicates whether {@link #execute()} fails with an {@link ISMLException} after all templates were processed, if
+     * at least one template could not be compiled; defaults to {@code true}. If {@code false}, compilation errors are
+     * only logged.
      */
     protected boolean failOnError = true;
 
@@ -166,6 +167,29 @@ public class ISML2JSP
     }
 
     /**
+     * Returns whether {@link #execute()} fails if at least one template could not be compiled.
+     *
+     * @return {@code true} (default) if compilation errors fail {@link #execute()}, {@code false} if they are only
+     *         logged
+     */
+    public boolean isFailOnError()
+    {
+        return failOnError;
+    }
+
+    /**
+     * Sets whether {@link #execute()} fails if at least one template could not be compiled. All templates are
+     * processed in either case, so a failing {@link #execute()} reports every broken template at once.
+     *
+     * @param failOnError {@code true} to throw an {@link ISMLException} after all templates were processed,
+     *            {@code false} to only log compilation errors
+     */
+    public void setFailOnError(boolean failOnError)
+    {
+        this.failOnError = failOnError;
+    }
+
+    /**
      * Add a jsp encoding configuration to the ISML compiler configuration.
      *
      * @param mimetype
@@ -258,6 +282,15 @@ public class ISML2JSP
         }
     }
 
+    /**
+     * Compiles all ISML templates of the {@link #getSrcdir() source directory}, whose JSP file in the
+     * {@link #getDestdir() destination directory} is missing or older than the template. A template that cannot be
+     * compiled is logged and does not stop the compilation of the remaining templates.
+     *
+     * @throws ISMLException if the source or destination directory is not set, the source directory does not exist,
+     *             or - with {@link #isFailOnError() failOnError} - at least one template could not be compiled; the
+     *             message lists every failed template
+     */
     public void execute() throws ISMLException
     {
         ArrayList<File[]> compilePathList = new ArrayList<>();
@@ -338,6 +371,7 @@ public class ISML2JSP
 
         logger.info("Compiling {} source files to {}.", compilePathList.size(), getDestdir().getAbsolutePath());
 
+        List<String> failedTemplates = new ArrayList<>();
         for (File[] entry : compilePathList)
         {
             File sourceFile = entry[0];
@@ -366,7 +400,15 @@ public class ISML2JSP
             catch (Exception ex)
             {
                 logger.error("Error compiling '" + sourceFile.getAbsolutePath() + "'.\nReason:", ex);
+                failedTemplates.add(sourceFile.getAbsolutePath());
             }
+        }
+
+        if (failOnError && !failedTemplates.isEmpty())
+        {
+            throw new ISMLException(failedTemplates.size() + " of " + compilePathList.size()
+                            + " ISML templates could not be compiled (see the errors above):\n  "
+                            + String.join("\n  ", failedTemplates));
         }
     }
     
@@ -527,7 +569,15 @@ public class ISML2JSP
 
         compiler.setSrcdir(srcDir);
         compiler.setDestdir(destDir);
-        compiler.execute();
+        try
+        {
+            compiler.execute();
+        }
+        catch (ISMLException ex)
+        {
+            System.err.println(ex.getMessage());
+            errorExit.set(true);
+        }
 
         // exit with a negative return value
         // if a compile error has occurred        
