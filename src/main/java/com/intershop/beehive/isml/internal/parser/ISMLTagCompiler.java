@@ -145,7 +145,7 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                     // process type attribute (required - value necessary)
                     if (hasValueAttribute(attributes, ATT_TYPE))
                     {
-                        result.print("String currentCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeaderValue(TemplateConstants.PAGECACHE_HEADER);");
+                        result.print("String currentCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.PAGECACHE_HEADER);");
 
                         if (equalsAttribute(attributes, ATT_TYPE, "daily"))
                         {
@@ -174,7 +174,7 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                             // one
                             // day
                             result.print("time = expireTime;");
-                            result.print("String extCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeaderValue(TemplateConstants.EXT_PAGECACHE_HEADER);");
+                            result.print("String extCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.EXT_PAGECACHE_HEADER);");
                             result.print("Long oldTime=(currentCacheTime!=null)?Long.valueOf(currentCacheTime):(extCacheTime!=null)?Long.valueOf(extCacheTime):null;");
                             result.print("if (oldTime!=null && oldTime<time) {");
                             result.print("Logger.debug(this, \"ISCACHE declaration is ignored since a prior declaration with a smaller caching period.\");");
@@ -202,7 +202,7 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                             // border !!
                             // calculate offset
                             result.print("time += 60*minute+3600*hour;");
-                            result.print("String extCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeaderValue(TemplateConstants.EXT_PAGECACHE_HEADER);");
+                            result.print("String extCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.EXT_PAGECACHE_HEADER);");
                             result.print("Long oldTime=(currentCacheTime!=null)?Long.valueOf(currentCacheTime):(extCacheTime!=null)?Long.valueOf(extCacheTime):null;");
                             result.print("if (oldTime!=null && oldTime<time) {");
                             result.print("Logger.debug(this, \"ISCACHE declaration is ignored since a prior declaration with a smaller caching period.\");");
@@ -524,7 +524,9 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                     // check if part of ISPlacement tag
                     isInISPlacement(nestingTable, "ISCOOKIE");
 
-                    String value, name, comment, domain, maxAge, path, secure, version;
+                    // the attributes "comment" and "version" are still accepted, but ignored: Cookie.setComment and
+                    // Cookie.setVersion are deprecated and do nothing since Servlet 6.0
+                    String value, name, domain, maxAge, path, secure;
 
                     // process attribute name (required - both value &
                     // expression allowed)
@@ -554,22 +556,6 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                     else
                     {
                         throw new ParseException("Missing \"value\" attribute in ISCOOKIE.\n");
-                    }
-
-                    // process attribute comment (optional - both value &
-                    // expression allowed)
-                    if (hasValueAttribute(attributes, ATT_COMMENT))
-                    {
-                        comment = '\"' + getValueAttribute(attributes, ATT_COMMENT) + '\"';
-                    }
-                    else if (hasExpressionAttribute(attributes, ATT_COMMENT))
-                    {
-                        comment = "context.getFormattedValue(" + getExpressionAttribute(attributes, ATT_COMMENT)
-                                        + ",null)";
-                    }
-                    else
-                    {
-                        comment = null;
                     }
 
                     // process attribute domain (optional - both value &
@@ -619,26 +605,11 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                         {
                             maxAge = null;
                         }
-
-                        // process attribute version (optional - both value &
-                        // expression allowed)
-                        if (hasValueAttribute(attributes, ATT_VERSION))
-                        {
-                            version = String.valueOf(Integer.parseInt(getValueAttribute(attributes, ATT_VERSION)));
-                        }
-                        else if (hasExpressionAttribute(attributes, ATT_VERSION))
-                        {
-                            version = "((Number)(" + getExpressionAttribute(attributes, ATT_VERSION) + ")).intValue()";
-                        }
-                        else
-                        {
-                            version = "0";
-                        }
                     }
                     catch(NumberFormatException e)
                     {
                         throw new ParseException(
-                                        "Only numeric values or ISML expressions are allowed for the \"maxage\" and \"version\" attributes of ISCOOKIE tag.\n");
+                                        "Only numeric values or ISML expressions are allowed for the \"maxage\" attribute of ISCOOKIE tag.\n");
                     }
 
                     // process attribute secure (optional - value necessary)
@@ -670,10 +641,6 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                     result.print('{');
                     result.print("try{");
                     result.print("Cookie cookie=new Cookie(" + name + ',' + value + ");");
-                    if (comment != null)
-                    {
-                        result.print("cookie.setComment(" + comment + ");");
-                    }
                     if (domain != null)
                     {
                         result.print("cookie.setDomain(" + domain + ");");
@@ -686,7 +653,6 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                     {
                         result.print("cookie.setMaxAge(" + maxAge + ");");
                     }
-                    result.print("cookie.setVersion(" + version + ");");
                     result.print("cookie.setSecure(" + secure + ");");
                     result.print("response.addCookie(cookie);");
                     result.print("}catch(Exception e){");
@@ -1562,7 +1528,7 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                     }
                     else
                     {
-                        result.print("((SessionMgr) NamingMgr.getInstance().lookupManager(SessionMgr.REGISTRY_NAME)).getCurrentSession().putObject(\"T_"
+                        result.print("NamingMgr.get(SessionMgr.class).getCurrentSession().putObject(\"T_"
                                         + name + "\", temp_obj);");
                     }
                     result.print('}');
@@ -1773,7 +1739,7 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                     }
                     result.print("resources = filebundle.process();\n");
                     result.print("} else {");
-                    result.print("resources = filebundle.getChachedResources();\n");
+                    result.print("resources = filebundle.getCachedResources();\n");
                     result.print("}");
                     result.print("for(Resource resource : resources) {\n");
 

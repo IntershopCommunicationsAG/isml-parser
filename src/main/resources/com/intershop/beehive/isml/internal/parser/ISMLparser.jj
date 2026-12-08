@@ -67,7 +67,7 @@ public class ISMLtoJSPcompiler implements TemplateCompiler
                 ",com.intershop.beehive.core.internal.template.isml.*" +
                 ",com.intershop.beehive.core.capi.log.*" +
                 ",com.intershop.beehive.core.capi.resource.*" +
-                ",com.intershop.beehive.core.capi.util.UUIDMgr,com.intershop.beehive.core.capi.util.XMLHelper" +
+                ",com.intershop.beehive.core.capi.util.XMLHelper" +
                 ",com.intershop.beehive.foundation.util.*" +
                 ",com.intershop.beehive.core.internal.url.*" +
                 ",com.intershop.beehive.core.internal.resource.*" +
@@ -2283,8 +2283,9 @@ void jsp_embedded_el(StringBuilder jsp_buffer) :
 {
     (exp=<JSP_EMBEDDED_EL>)
     {
-    	// pass simply through as JSP EL like ${}
-        jsp_buffer.append("pageContext.getExpressionEvaluator().evaluate(\"");
+    	// pass simply through as JSP EL like ${}, evaluated with the Jakarta EL ExpressionFactory of the JSP container
+        jsp_buffer.append("jakarta.servlet.jsp.JspFactory.getDefaultFactory().getJspApplicationContext(pageContext.getServletContext())"
+                        + ".getExpressionFactory().createValueExpression(pageContext.getELContext(), \"");
         
         // escape any double quotes within the in EL expression
         String el = exp.toString();
@@ -2298,7 +2299,7 @@ void jsp_embedded_el(StringBuilder jsp_buffer) :
 	        jsp_buffer.append(ch);
 	    }
 	        
-        jsp_buffer.append("\", Object.class, pageContext.getVariableResolver(), null)");
+        jsp_buffer.append("\", Object.class).getValue(pageContext.getELContext())");
     }
 }
 
