@@ -145,7 +145,7 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                     // process type attribute (required - value necessary)
                     if (hasValueAttribute(attributes, ATT_TYPE))
                     {
-                        result.print("String currentCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.PAGECACHE_HEADER);");
+                        result.print("String currentCacheTime = ((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.PAGECACHE_HEADER);");
 
                         if (equalsAttribute(attributes, ATT_TYPE, "daily"))
                         {
@@ -174,7 +174,7 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                             // one
                             // day
                             result.print("time = expireTime;");
-                            result.print("String extCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.EXT_PAGECACHE_HEADER);");
+                            result.print("String extCacheTime = ((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.EXT_PAGECACHE_HEADER);");
                             result.print("Long oldTime=(currentCacheTime!=null)?Long.valueOf(currentCacheTime):(extCacheTime!=null)?Long.valueOf(extCacheTime):null;");
                             result.print("if (oldTime!=null && oldTime<time) {");
                             result.print("Logger.debug(this, \"ISCACHE declaration is ignored since a prior declaration with a smaller caching period.\");");
@@ -202,7 +202,7 @@ public class ISMLTagCompiler implements ISMLtoJSPcompilerConstants
                             // border !!
                             // calculate offset
                             result.print("time += 60*minute+3600*hour;");
-                            result.print("String extCacheTime = (String)((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.EXT_PAGECACHE_HEADER);");
+                            result.print("String extCacheTime = ((com.intershop.beehive.core.capi.request.ServletResponse)response).getHeader(TemplateConstants.EXT_PAGECACHE_HEADER);");
                             result.print("Long oldTime=(currentCacheTime!=null)?Long.valueOf(currentCacheTime):(extCacheTime!=null)?Long.valueOf(extCacheTime):null;");
                             result.print("if (oldTime!=null && oldTime<time) {");
                             result.print("Logger.debug(this, \"ISCACHE declaration is ignored since a prior declaration with a smaller caching period.\");");
