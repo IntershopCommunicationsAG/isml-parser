@@ -23,6 +23,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.OutputStreamWriter;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -66,6 +67,76 @@ class ISMLtoJSPTest
         assertTrue(compile("<isprint value=\"#a#\" padding=\"-3\">").contains("value=pad(value,-3);"));
         assertTrue(compile("<isprint value=\"#a#\" padding=\"#b#\">")
                         .contains("value=pad(value,((Number)("));
+    }
+
+    /**
+     * The generated code must not call deprecated or removed APIs.
+     */
+    @Test
+    void testCompileIscacheUsesGetHeader() throws Exception
+    {
+        String jsp = compile("<iscache type=\"relative\" hour=\"1\">");
+        assertTrue(jsp.contains(".getHeader(TemplateConstants.PAGECACHE_HEADER)"));
+        assertTrue(jsp.contains(".getHeader(TemplateConstants.EXT_PAGECACHE_HEADER)"));
+        assertFalse(jsp.contains("getHeaderValue"));
+
+        jsp = compile("<iscache type=\"daily\" hour=\"1\" minute=\"30\">");
+        assertTrue(jsp.contains(".getHeader(TemplateConstants.EXT_PAGECACHE_HEADER)"));
+        assertFalse(jsp.contains("getHeaderValue"));
+    }
+
+    @Test
+    void testCompileIsfilebundleUsesGetCachedResources() throws Exception
+    {
+        String jsp = compile("<isfilebundle name=\"bundle\" processors=\"p\"><isrender><link rel=\"stylesheet\" href=\"x\"></isrender><isfile name=\"/a.css\"/></isfilebundle>");
+        assertTrue(jsp.contains("filebundle.getCachedResources()"));
+        assertFalse(jsp.contains("getChachedResources"));
+    }
+
+    @Test
+    void testCompileIssetSessionScopeUsesNamingMgrGet() throws Exception
+    {
+        String jsp = compile("<isset name=\"a\" value=\"1\" scope=\"session\">");
+        assertTrue(jsp.contains("NamingMgr.get(SessionMgr.class).getCurrentSession().putObject(\"T_a\", temp_obj)"));
+        assertFalse(jsp.contains("lookupManager"));
+        assertFalse(jsp.contains("REGISTRY_NAME"));
+    }
+
+    /**
+     * {@code comment} and {@code version} are still accepted, but no longer result in code, because
+     * {@code Cookie.setComment} and {@code Cookie.setVersion} do nothing since Servlet 6.0.
+     */
+    @Test
+    void testCompileIscookieIgnoresCommentAndVersion() throws Exception
+    {
+        String jsp = compile(
+                        "<iscookie name=\"n\" value=\"v\" comment=\"c\" version=\"1\" maxage=\"10\" path=\"/\">");
+        assertTrue(jsp.contains("new Cookie("));
+        assertTrue(jsp.contains("cookie.setMaxAge("));
+        assertFalse(jsp.contains("setComment"));
+        assertFalse(jsp.contains("setVersion"));
+
+        jsp = compile("<iscookie name=\"n\" value=\"v\" comment=\"#c#\" version=\"#v#\">");
+        assertFalse(jsp.contains("setComment"));
+        assertFalse(jsp.contains("setVersion"));
+    }
+
+    @Test
+    void testCompileDefaultImportsDoNotContainUUIDMgr() throws Exception
+    {
+        String jsp = compile("text");
+        assertFalse(jsp.contains("UUIDMgr"));
+        assertTrue(jsp.contains("com.intershop.beehive.core.capi.util.XMLHelper"));
+    }
+
+    @Test
+    void testCompileEmbeddedElUsesJakartaEl() throws Exception
+    {
+        String jsp = compile("<isif condition=\"#${a.b} == 'x'#\">y</isif>");
+        assertTrue(jsp.contains("getExpressionFactory().createValueExpression(pageContext.getELContext(), \"${a.b}\""));
+        assertTrue(jsp.contains(".getValue(pageContext.getELContext())"));
+        assertFalse(jsp.contains("getExpressionEvaluator"));
+        assertFalse(jsp.contains("getVariableResolver"));
     }
 
     protected String compile(String source) throws Exception
